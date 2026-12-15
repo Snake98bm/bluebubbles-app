@@ -1,5 +1,7 @@
 import 'package:bluebubbles/app/state/message_state.dart';
 import 'package:bluebubbles/app/state/message_state_scope.dart';
+import 'package:bluebubbles/app/layouts/conversation_view/widgets/message/popup/message_popup_holder.dart';
+import 'package:bluebubbles/app/layouts/conversation_view/widgets/message/text/desktop_text_selection.dart';
 import 'package:bluebubbles/app/layouts/conversation_view/widgets/message/text/run_text_effects.dart';
 import 'package:bluebubbles/helpers/helpers.dart';
 import 'package:bluebubbles/database/models.dart';
@@ -39,7 +41,6 @@ class _TextBubbleState extends State<TextBubble> with SingleTickerProviderStateM
   final rxAnim = Rx<Control>(Control.stop);
   Worker? _effectWorker;
   late final AnimationController _runAnimation;
-  final FocusNode _selectionFocus = FocusNode(debugLabel: 'TextBubbleSelection');
   ScrollPosition? _scrollPosition;
   bool _visibilityCheckScheduled = false;
   bool _wasRunVisible = false;
@@ -91,7 +92,7 @@ class _TextBubbleState extends State<TextBubble> with SingleTickerProviderStateM
   }
 
   Widget _richText(List<InlineSpan> spans) {
-    Widget text(SelectionRegistrar? registrar) => RunTextEffects(
+    Widget text(SelectionRegistrar? registrar, Color? selectionColor) => RunTextEffects(
           runs: _hasRunEffects ? part.runs : const [],
           animation: _runAnimation,
           textOffset: isNullOrEmpty(part.subject) ? 0 : part.displaySubject!.length + 1,
@@ -99,26 +100,18 @@ class _TextBubbleState extends State<TextBubble> with SingleTickerProviderStateM
             text: TextSpan(children: spans),
             textWidthBasis: TextWidthBasis.longestLine,
             selectionRegistrar: registrar,
-            selectionColor: registrar == null ? null : DefaultSelectionStyle.of(context).selectionColor,
+            selectionColor: registrar == null ? null : selectionColor,
           ),
         );
-    // Desktop: click-and-drag selects part of the text (e.g. just a 2FA code) and Ctrl+C copies it.
-    // Its context menu is suppressed so right-click still opens the message popup.
-    if (!kIsDesktop) return text(null);
-    // Off web, Flutter keeps a selection when you click outside it, so drop focus here to clear it.
-    return TapRegion(
-      onTapOutside: (_) {
-        if (_selectionFocus.hasFocus) _selectionFocus.unfocus();
-      },
-      child: SelectionArea(
-        focusNode: _selectionFocus,
-        contextMenuBuilder: (_, _) => const SizedBox.shrink(),
-        // I-beam over the text; link spans still show their own pointer cursor
-        child: MouseRegion(
-          cursor: SystemMouseCursors.text,
-          child: Builder(builder: (context) => text(SelectionContainer.maybeOf(context))),
-        ),
-      ),
+    // Desktop: click-and-drag selects part of the text (e.g. just a 2FA code), Ctrl+C or right-click > Copy copies it
+    if (!kIsDesktop) return text(null, null);
+    return DesktopTextSelection(
+      onSecondaryClick: MessagePopupHolder.popupOpenerOf(context),
+      // The default is the theme's primary, which disappears on a sent bubble of the same color
+      selectionColor: message.isFromMe == true && !message.isBigEmoji
+          ? context.theme.colorScheme.onBubble(context, message.chat.target?.isIMessage ?? true).withValues(alpha: 0.35)
+          : null,
+      builder: (context, registrar, selectionColor) => text(registrar, selectionColor),
     );
   }
 
@@ -179,7 +172,6 @@ class _TextBubbleState extends State<TextBubble> with SingleTickerProviderStateM
     _effectWorker?.dispose();
     _scrollPosition?.removeListener(_scheduleRunVisibilityCheck);
     _runAnimation.dispose();
-    _selectionFocus.dispose();
     super.dispose();
   }
 
