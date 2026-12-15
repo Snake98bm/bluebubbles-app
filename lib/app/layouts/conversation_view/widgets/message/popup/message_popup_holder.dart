@@ -40,14 +40,18 @@ class MessagePopupHolder extends StatefulWidget {
   /// off (e.g. while editing, or inside the popup itself). For descendants that take the right-click themselves.
   static VoidCallback? popupOpenerOf(BuildContext context) {
     final state = context.findAncestorStateOfType<_MessagePopupHolderState>();
-    if (state == null || !state.widget.enableGestures || state.widget.isEditing) return null;
-    return state.openPopup;
+    if (state == null) return null;
+    // Checked when called: editing can start after the caller built
+    return () {
+      if (state.mounted && state.widget.enableGestures && !state.widget.isEditing) state.openPopup();
+    };
   }
 }
 
 class _MessagePopupHolderState extends State<MessagePopupHolder> with ThemeHelpers {
   final GlobalKey globalKey = GlobalKey();
-  final ContextMenuController _attachmentMenu = ContextMenuController();
+  late final ContextMenuController _attachmentMenu = ContextMenuController(onRemove: _stopFollowingScroll);
+  ScrollPosition? _menuScroll;
 
   Message get message => widget.controller.message;
 
@@ -146,8 +150,15 @@ class _MessagePopupHolderState extends State<MessagePopupHolder> with ThemeHelpe
     super.dispose();
   }
 
+  void _stopFollowingScroll() {
+    _menuScroll?.removeListener(_attachmentMenu.remove);
+    _menuScroll = null;
+  }
+
   /// Desktop right-click on an attachment: the platform's normal menu with Copy, and More Options for the popup.
   void _showAttachmentMenu(Offset position) {
+    // The menu sits where the click was, so it closes when the conversation scrolls away from under it
+    _menuScroll = Scrollable.maybeOf(context)?.position?..addListener(_attachmentMenu.remove);
     _attachmentMenu.show(
       context: context,
       contextMenuBuilder: (menuContext) => TapRegion(

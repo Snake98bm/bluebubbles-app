@@ -89,12 +89,12 @@ const _clipboardImageTypes = {"image/jpeg", "image/png", "image/gif", "image/bmp
 Future<void> copyAttachmentsToClipboard(List<Attachment> attachments) async {
   final plural = attachments.length > 1;
   final paths = attachments.map((a) => a.path).where((p) => File(p).existsSync()).toList();
-  if (paths.isEmpty) {
+  final image = Platform.isWindows && attachments.length == 1 ? _clipboardImagePath(attachments.first) : null;
+  if (paths.isEmpty && image == null) {
     showSnackbar("Copy Error", "Download the attachment${plural ? "s" : ""} first", type: SnackbarType.error);
     return;
   }
   try {
-    final image = Platform.isWindows && attachments.length == 1 ? _clipboardImagePath(attachments.first) : null;
     if (image != null) {
       try {
         await Pasteboard.writeImage(await File(image).readAsBytes());
@@ -104,7 +104,9 @@ Future<void> copyAttachmentsToClipboard(List<Attachment> attachments) async {
         Logger.warn("Failed to copy as an image, copying the file instead", error: e, trace: s);
       }
     }
-    if (!await Pasteboard.writeFiles(paths)) throw Exception("the clipboard refused the files");
+    if (!await Pasteboard.writeFiles(paths.isEmpty ? [image!] : paths)) {
+      throw Exception("the clipboard refused the files");
+    }
     showCopiedToast(plural ? "Attachments copied to clipboard" : "Attachment copied to clipboard");
   } catch (e, s) {
     Logger.error("Failed to copy attachment(s)!", error: e, trace: s);
