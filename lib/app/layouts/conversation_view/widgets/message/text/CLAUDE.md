@@ -3,6 +3,7 @@
 ## Files
 | File | Purpose |
 |------|---------|
+| `desktop_text_selection.dart` | Desktop mouse selection of a bubble's text, its right-click menu, and the hand-off to the message popup |
 | `text_bubble.dart` | Renders the text content for a single message part; handles plain text, rich text (attributed body), mentions, and edit-unsent styling |
 
 ## How Text is Rendered
@@ -17,3 +18,12 @@
 - Attributed body helper: `lib/helpers/ui/attributed_body_helpers.dart`
 - Message part model: `lib/database/global/message_part.dart`
 - Parent dispatcher: `../message_holder.dart` → `MessagePartContent`
+
+## Desktop Text Selection
+On desktop `TextBubble` wraps its text in `DesktopTextSelection` (a `SelectionArea`): mouse drag selects, Ctrl+C
+copies, and a click outside clears it (Flutter only does that on web, so a `TapRegion` unfocuses the area).
+A right-click on the selection shows the platform text menu (Copy, Select All) plus "More Options"; a right-click with
+nothing selected, or outside the selection, opens the message popup. The `SelectionArea` wins the right-click gesture
+over `MessagePopupHolder`, so the popup is opened through `MessagePopupHolder.popupOpenerOf`. Double-click stays the
+holder's (quick tapback or popup), so it doesn't select a word. Swipe-to-reply in `MessagePartWrapper` ignores the
+mouse on desktop so it doesn't take the drag. Inside the popup the text is selectable too, with no "More Options".
