@@ -7,7 +7,6 @@ import 'package:bluebubbles/database/models.dart';
 import 'package:bluebubbles/services/services.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:get/get.dart';
 import 'package:simple_animations/simple_animations.dart';
 import 'package:supercharged/supercharged.dart';
@@ -40,21 +39,13 @@ class _TextBubbleState extends State<TextBubble> with ThemeHelpers {
   final rxAnim = Rx<Control>(Control.stop);
   Worker? _effectWorker;
 
-  Widget _richText(List<InlineSpan> spans) {
-    Widget text(SelectionRegistrar? registrar, Color? selectionColor) => RichText(
-          text: TextSpan(children: spans),
-          selectionRegistrar: registrar,
-          selectionColor: registrar == null ? null : selectionColor,
-        );
-    // Desktop: click-and-drag selects part of the text (e.g. just a 2FA code), Ctrl+C or right-click > Copy copies it
-    if (!kIsDesktop) return text(null, null);
-    return DesktopTextSelection(
-      onSecondaryClick: MessagePopupHolder.popupOpenerOf(context),
-      // The default is the theme's primary, which disappears on a sent bubble of the same color
-      selectionColor: message.isFromMe == true && !message.isBigEmoji
-          ? context.theme.colorScheme.onBubble(context, message.chat.target?.isIMessage ?? true).withValues(alpha: 0.35)
-          : null,
-      builder: (context, registrar, selectionColor) => text(registrar, selectionColor),
+  /// [context] must be below the [DesktopTextSelection] that wraps the bubble on desktop (see build)
+  Widget _richText(BuildContext context, List<InlineSpan> spans) {
+    final registrar = kIsDesktop ? SelectionContainer.maybeOf(context) : null;
+    return RichText(
+      text: TextSpan(children: spans),
+      selectionRegistrar: registrar,
+      selectionColor: registrar == null ? null : DefaultSelectionStyle.of(context).selectionColor,
     );
   }
 
@@ -137,7 +128,7 @@ class _TextBubbleState extends State<TextBubble> with ThemeHelpers {
       final isTempMessage = controller.isSending.value;
       final isFromMe = controller.isFromMe.value;
 
-      return Container(
+      final bubble = Container(
         constraints: BoxConstraints(
           maxWidth: message.isBigEmoji
               ? NavigationSvc.width(context)
@@ -202,7 +193,7 @@ class _TextBubbleState extends State<TextBubble> with ThemeHelpers {
                           final value1 = anim.get("size");
                           return Transform.scale(scale: value1, alignment: Alignment.center, child: child);
                         },
-                        child: _richText(snapshot.data!),
+                        child: _richText(context, snapshot.data!),
                       ));
                 }
                 return Center(
@@ -210,11 +201,24 @@ class _TextBubbleState extends State<TextBubble> with ThemeHelpers {
                   child: Padding(
                       padding:
                           message.fullText.length == 1 ? const EdgeInsets.only(left: 3, right: 3) : EdgeInsets.zero,
-                      child: _richText(snapshot.data!)),
+                      child: _richText(context, snapshot.data!)),
                 );
               }
               return const SizedBox.shrink();
             }),
+      );
+      // Desktop: click-and-drag selects part of the text (e.g. just a 2FA code), Ctrl+C or right-click > Copy copies
+      // it. The whole bubble is the selection area, so a drag can also start in its padding.
+      if (!kIsDesktop) return bubble;
+      return DesktopTextSelection(
+        onSecondaryClick: MessagePopupHolder.popupOpenerOf(context),
+        // The default is the theme's primary, which disappears on a sent bubble of the same color
+        selectionColor: isFromMe && !message.isBigEmoji
+            ? context.theme.colorScheme
+                .onBubble(context, message.chat.target?.isIMessage ?? true)
+                .withValues(alpha: 0.35)
+            : null,
+        child: bubble,
       );
     });
   }

@@ -43,6 +43,8 @@ Called once per `MessagePart` inside the `messageParts.mapIndexed` loop in `Mess
 1. Animates `slide_to_reply.dart` indicator
 2. Calls `cvController.setReplyToMessage(message)` to populate the reply bar in the text field
 
+On desktop it listens to touch, stylus and trackpad only, so a mouse drag over a text bubble selects text instead.
+
 ## Bubble Effects
 
 `BubbleEffects` plays a one-shot animation overlay on top of the bubble. Triggered when `message.expressiveSendStyleId` is set (e.g., `com.apple.MobileSMS.expressivesend.balloons`). Uses `AnimationController` tied to `initState` — effect plays once and disappears.

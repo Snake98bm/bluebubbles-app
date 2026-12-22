@@ -630,6 +630,9 @@ class MessagesViewState extends State<MessagesView> with MessagesServiceMixin, T
       onDragDone: (DropDoneDetails details) async => await dropZoneManager.onPerformDrop(details, controller),
       child: GestureDetector(
           behavior: HitTestBehavior.deferToChild,
+          // Timestamps don't slide out on desktop (see below), and there a mouse drag over a bubble selects its text,
+          // so this takes no pointers on desktop rather than claim that drag first
+          supportedDevices: kIsDesktop ? const {} : null,
           onHorizontalDragUpdate: (details) {
             if (controller.isGalleryDragging) return;
             if (SettingsSvc.settings.skin.value != Skins.Samsung && !kIsWeb && !kIsDesktop) {

@@ -20,10 +20,14 @@
 - Parent dispatcher: `../message_holder.dart` → `MessagePartContent`
 
 ## Desktop Text Selection
-On desktop `TextBubble` wraps its text in `DesktopTextSelection` (a `SelectionArea`): mouse drag selects, Ctrl+C
+On desktop `TextBubble` wraps the whole bubble, padding included, in `DesktopTextSelection` (a `SelectionArea`), so a
+drag can start anywhere in the bubble, such as just past the last character. The `RichText` takes the registrar from
+`SelectionContainer.maybeOf` and the color from `DefaultSelectionStyle`. Mouse drag selects, Ctrl+C
 copies, and a click outside clears it (Flutter only does that on web, so a `TapRegion` unfocuses the area).
 A right-click on the selection shows the platform text menu (Copy, Select All) plus "More Options"; a right-click with
 nothing selected, or outside the selection, opens the message popup. The `SelectionArea` wins the right-click gesture
 over `MessagePopupHolder`, so the popup is opened through `MessagePopupHolder.popupOpenerOf`. Double-click stays the
-holder's (quick tapback or popup), so it doesn't select a word. Swipe-to-reply in `MessagePartWrapper` ignores the
-mouse on desktop so it doesn't take the drag. Inside the popup the text is selectable too, with no "More Options".
+holder's (quick tapback or popup), so it doesn't select a word. On desktop `SwipeToReplyWrapper` ignores the mouse and
+the timestamp drag in `MessagesView` takes no pointers: a horizontal drag recognizer above the bubble accepts after
+1 px and the selection's after 2 px, so either would take a slow mouse drag. Inside the popup the text is selectable
+too, with no "More Options".

@@ -9,31 +9,42 @@ void main() {
   late int outerSecondaryTaps;
   late int doubleTaps;
   final key = GlobalKey<DesktopTextSelectionState>();
+  const bubble = ValueKey('bubble');
+  const selectionColor = Color(0x59FFFFFF);
 
   Future<void> pump(WidgetTester tester) async {
     popups = 0;
     outerSecondaryTaps = 0;
     doubleTaps = 0;
-    // Mirrors MessagePopupHolder (right-click, double-tap) around TextBubble
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: Center(
-          child: GestureDetector(
-            onSecondaryTapUp: (_) => outerSecondaryTaps++,
-            onDoubleTap: () => doubleTaps++,
-            child: DesktopTextSelection(
-              key: key,
-              onSecondaryClick: () => popups++,
-              builder: (context, registrar, color) => RichText(
-                text: const TextSpan(text: 'Your code is 123456 for login', style: TextStyle(fontSize: 20)),
-                selectionRegistrar: registrar,
-                selectionColor: color,
+    // Mirrors MessagePopupHolder (right-click, double-tap) around TextBubble, with the bubble padding inside
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: GestureDetector(
+              onSecondaryTapUp: (_) => outerSecondaryTaps++,
+              onDoubleTap: () => doubleTaps++,
+              child: DesktopTextSelection(
+                key: key,
+                onSecondaryClick: () => popups++,
+                selectionColor: selectionColor,
+                child: Container(
+                  key: bubble,
+                  padding: const EdgeInsets.fromLTRB(15, 8, 25, 8),
+                  child: Builder(
+                    builder: (context) => RichText(
+                      text: const TextSpan(text: 'Your code is 123456 for login', style: TextStyle(fontSize: 20)),
+                      selectionRegistrar: SelectionContainer.maybeOf(context),
+                      selectionColor: DefaultSelectionStyle.of(context).selectionColor,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
         ),
       ),
-    ));
+    );
   }
 
   Future<void> rightClick(WidgetTester tester, Offset at) async {
@@ -44,6 +55,9 @@ void main() {
 
   Future<void> dragSelect(WidgetTester tester, Offset from, Offset to) async {
     final gesture = await tester.startGesture(from, kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    // A first small step, like a real mouse, so the drag has to win the gesture arena over any outer drag
+    await gesture.moveBy(Offset((to - from).dx.sign * 3, 0));
     await tester.pump();
     await gesture.moveTo(to);
     await tester.pump();
@@ -113,5 +127,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(doubleTaps, 1);
     expect(outerSecondaryTaps, 0);
+  }, variant: windows);
+
+  testWidgets('a drag can start in the bubble padding, just past the last character', (tester) async {
+    await pump(tester);
+    final text = tester.getRect(find.byType(RichText).last);
+    expect(tester.getRect(find.byKey(bubble)).right, greaterThan(text.right + 10));
+    await dragSelect(tester, Offset(text.right + 6, text.center.dy), textMiddle(tester));
+    final selected = key.currentState!.selectedText;
+    expect(selected, isNotEmpty);
+    expect('Your code is 123456 for login'.endsWith(selected), isTrue);
+  }, variant: windows);
+
+  testWidgets('the text gets the selection color', (tester) async {
+    await pump(tester);
+    expect(tester.widget<RichText>(find.byType(RichText).last).selectionColor, selectionColor);
   }, variant: windows);
 }

@@ -1,11 +1,20 @@
 import 'package:bluebubbles/app/state/message_state_scope.dart';
 import 'package:bluebubbles/app/layouts/conversation_view/widgets/message/misc/slide_to_reply.dart';
 import 'package:bluebubbles/app/layouts/conversation_view/widgets/message/reply/reply_bubble.dart';
+import 'package:bluebubbles/helpers/helpers.dart';
 import 'package:bluebubbles/models/models.dart' show MessageReplyContext;
 import 'package:bluebubbles/services/ui/chat/conversation_view_controller.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+
+const _swipeToReplyDesktopDevices = {
+  PointerDeviceKind.touch,
+  PointerDeviceKind.stylus,
+  PointerDeviceKind.invertedStylus,
+  PointerDeviceKind.trackpad,
+};
 
 /// Handles swipe-to-reply gesture detection and haptic feedback
 /// Extracted from MessageHolder to improve readability and reusability
@@ -50,6 +59,9 @@ class _SwipeToReplyWrapperState extends State<SwipeToReplyWrapper> {
     final message = MessageStateScope.messageOf(context);
     return GestureDetector(
       behavior: HitTestBehavior.deferToChild,
+      // On desktop a mouse drag over a text bubble selects text (see TextBubble), so swipe-to-reply only listens to
+      // touch, stylus and trackpad there; otherwise it can claim the drag first.
+      supportedDevices: kIsDesktop ? _swipeToReplyDesktopDevices : null,
       onHorizontalDragUpdate: (details) {
         if (ReplyScope.maybeOf(context) != null) return;
 

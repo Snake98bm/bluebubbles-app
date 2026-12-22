@@ -1,6 +1,5 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
 /// Desktop: lets the mouse select part of a bubble's text.
@@ -11,11 +10,14 @@ import 'package:flutter/scheduler.dart';
 ///
 /// [SelectionArea] wins the right-click over the popup holder's own `onSecondaryTapUp`, so the popup is opened
 /// from here through [onSecondaryClick].
+///
+/// A `RichText` inside takes part with `selectionRegistrar: SelectionContainer.maybeOf(context)` and
+/// `selectionColor: DefaultSelectionStyle.of(context).selectionColor`. Wrap the whole bubble, padding included, so a
+/// drag can start anywhere in it, such as just past the last character.
 class DesktopTextSelection extends StatefulWidget {
-  const DesktopTextSelection({super.key, required this.builder, this.onSecondaryClick, this.selectionColor});
+  const DesktopTextSelection({super.key, required this.child, this.onSecondaryClick, this.selectionColor});
 
-  /// Builds the text. Pass [registrar] and [selectionColor] on to the `RichText`.
-  final Widget Function(BuildContext context, SelectionRegistrar? registrar, Color? selectionColor) builder;
+  final Widget child;
 
   /// Opens the message popup; null where there is none (e.g. inside the popup itself).
   final VoidCallback? onSecondaryClick;
@@ -92,13 +94,7 @@ class DesktopTextSelectionState extends State<DesktopTextSelection> {
           // I-beam over the text; link spans still show their own pointer cursor
           child: MouseRegion(
             cursor: SystemMouseCursors.text,
-            child: Builder(
-              builder: (context) => widget.builder(
-                context,
-                SelectionContainer.maybeOf(context),
-                widget.selectionColor ?? DefaultSelectionStyle.of(context).selectionColor,
-              ),
-            ),
+            child: DefaultSelectionStyle.merge(selectionColor: widget.selectionColor, child: widget.child),
           ),
         ),
       ),
